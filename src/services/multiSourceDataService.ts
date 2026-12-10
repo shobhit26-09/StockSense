@@ -53,10 +53,11 @@ const INDEX_MAPPINGS: Record<string, { yahoo: string; name: string }> = {
 };
 
 const getYahooSymbol = (symbol: string): string => {
-  const mapping = INDEX_MAPPINGS[symbol];
+  const normalized = String(symbol ?? '').trim().toUpperCase();
+  const mapping = INDEX_MAPPINGS[normalized];
   if (mapping) return mapping.yahoo;
-  if (symbol.includes('.NS') || symbol.includes('.BO') || symbol.startsWith('^')) return symbol;
-  return `${symbol}.NS`;
+  if (normalized.includes('.NS') || normalized.includes('.BO') || normalized.startsWith('^')) return normalized;
+  return `${normalized}.NS`;
 };
 
 /**
