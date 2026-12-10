@@ -1,7 +1,7 @@
 import PremiumLoader from '@/components/PremiumLoader';
 
 import { Button } from '@/components/ui/button';
-import { TrendingUp, TrendingDown, Search, Maximize2, RefreshCw } from 'lucide-react';
+import { Search, Maximize2, RefreshCw } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useEffect, useRef, useState } from 'react';
 
@@ -25,12 +25,9 @@ const StockChart = ({ data, onSearchClick }: StockChartProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Get stock info with better error handling
-  const currentPrice = data?.info?.regularMarketPrice || data?.info?.currentPrice || 0;
-  const previousClose = data?.info?.regularMarketPreviousClose || data?.info?.previousClose || 0;
-  const priceChange = currentPrice - previousClose;
-  const priceChangePercent = previousClose ? ((priceChange / previousClose) * 100) : 0;
-  const isPositive = priceChange >= 0;
+  // The price on this page comes from the sourced reference quote above, not
+  // from the static page data: its previous close can be stale, which produces
+  // a change that looks fabricated. This header describes the chart only.
   const symbol = data?.info?.symbol || 'N/A';
   const companyName = data?.info?.longName || data?.info?.shortName || 'Unknown Company';
 
@@ -202,8 +199,7 @@ const StockChart = ({ data, onSearchClick }: StockChartProps) => {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
             <span className="font-mono">{currentSymbol}</span>
-            <span className="h-1 w-1 rounded-full bg-success animate-pulse" />
-            <span>Live</span>
+            <span>TradingView chart · may be delayed</span>
           </div>
           <h2 className="text-lg font-semibold text-foreground mt-1 tracking-tight">Price Chart</h2>
           {companyName !== 'Unknown Company' && (
@@ -212,18 +208,6 @@ const StockChart = ({ data, onSearchClick }: StockChartProps) => {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          {currentPrice > 0 && (
-            <div className="text-right hidden sm:block">
-              <div className="text-xl font-mono font-semibold text-foreground tabular-nums">
-                ₹{currentPrice.toFixed(2)}
-              </div>
-              <div className={`flex items-center justify-end gap-1 text-xs font-mono ${isPositive ? 'text-success' : 'text-destructive'}`}>
-                {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                {isPositive ? '+' : ''}{priceChange.toFixed(2)} · {isPositive ? '+' : ''}{priceChangePercent.toFixed(2)}%
-              </div>
-            </div>
-          )}
-
           <div className="flex items-center gap-1">
             <Button onClick={refreshChart} variant="ghost" size="sm" disabled={isLoading} className="h-8 w-8 p-0">
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -240,16 +224,6 @@ const StockChart = ({ data, onSearchClick }: StockChartProps) => {
           </div>
         </div>
       </div>
-
-      {/* Mobile price */}
-      {currentPrice > 0 && (
-        <div className="flex items-center justify-between sm:hidden mb-4">
-          <div className="text-xl font-mono font-semibold text-foreground">₹{currentPrice.toFixed(2)}</div>
-          <div className={`text-xs font-mono ${isPositive ? 'text-success' : 'text-destructive'}`}>
-            {isPositive ? '+' : ''}{priceChange.toFixed(2)} ({isPositive ? '+' : ''}{priceChangePercent.toFixed(2)}%)
-          </div>
-        </div>
-      )}
 
       <div className="relative">
         {isLoading && (
