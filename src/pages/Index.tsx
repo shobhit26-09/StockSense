@@ -29,7 +29,7 @@ const Index = () => (
   <div className="min-h-screen bg-background text-foreground">
     <Seo
       title="StockSense — Indian Stock Market Dashboard for NSE & BSE"
-      description="StockSense is a free Indian stock market dashboard: live NSE and BSE quotes, top movers, sector outlooks, market breadth, macro events and news in one clear view."
+      description="StockSense is a free Indian stock market dashboard: source-aware NSE and BSE quotes, top movers, sector outlooks, market breadth, macro events and news in one clear view."
       path="/"
     />
     <div className="fixed top-0 left-0 right-0 z-50">
@@ -41,6 +41,7 @@ const Index = () => (
       <div className="max-w-[1200px] mx-auto px-5 lg:px-8">
         <ShowcaseNotice />
         <MarketHero />
+        <Link to="/research" className="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 text-foreground"><span><span className="block text-xs font-semibold">Your research workspace</span><span className="mt-1 block text-xs text-muted-foreground">A saved watchlist, source-aware quotes and a clear next question.</span></span><ArrowRight className="h-4 w-4 shrink-0" /></Link>
 
         <div className="mt-5"><MarketSentiment /></div>
 
@@ -54,7 +55,7 @@ const Index = () => (
             <PremiumTopMovers limit={8} />
           </div>
           <div className="min-w-0">
-            <SectionHead title="Live news" to="/news" />
+            <SectionHead title="Market news" to="/news" />
             <PremiumNewsFeed />
           </div>
         </section>

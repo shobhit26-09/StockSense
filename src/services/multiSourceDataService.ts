@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { isSourcedQuote, requestTimeout } from '@/lib/quote-integrity.js';
 
 export interface StockQuote {
   symbol: string;
@@ -52,10 +53,11 @@ const INDEX_MAPPINGS: Record<string, { yahoo: string; name: string }> = {
 };
 
 const getYahooSymbol = (symbol: string): string => {
-  const mapping = INDEX_MAPPINGS[symbol];
+  const normalized = String(symbol ?? '').trim().toUpperCase();
+  const mapping = INDEX_MAPPINGS[normalized];
   if (mapping) return mapping.yahoo;
-  if (symbol.includes('.NS') || symbol.includes('.BO') || symbol.startsWith('^')) return symbol;
-  return `${symbol}.NS`;
+  if (normalized.includes('.NS') || normalized.includes('.BO') || normalized.startsWith('^')) return normalized;
+  return `${normalized}.NS`;
 };
 
 /**
@@ -71,12 +73,13 @@ export const fetchQuoteRacing = async (symbol: string, _timeout?: number): Promi
     const yahooSymbol = getYahooSymbol(symbol);
     const { data, error } = await supabase.functions.invoke('fetch-market-data', {
       body: { type: 'batch-quotes', symbols: [yahooSymbol] },
+      timeout: requestTimeout(_timeout),
     });
 
     if (error) throw error;
 
     const quoteData = data?.[yahooSymbol];
-    if (quoteData && quoteData.price && Number.isFinite(quoteData.change) && Number.isFinite(quoteData.changePercent) && Number.isFinite(quoteData.previousClose)) {
+    if (isSourcedQuote(quoteData)) {
       const mapping = INDEX_MAPPINGS[symbol];
       const result: StockQuote = {
         symbol,
@@ -86,7 +89,7 @@ export const fetchQuoteRacing = async (symbol: string, _timeout?: number): Promi
         changePercent: quoteData.changePercent,
         previousClose: quoteData.previousClose,
         volume: quoteData.volume,
-        source: quoteData.source || 'yahoo',
+        source: quoteData.source || 'unknown',
         timestamp: Date.now(),
       };
       quoteCache.set(symbol, { quote: result, timestamp: Date.now() });
@@ -139,6 +142,7 @@ export const fetchMultipleQuotesRacing = async (
   try {
     const { data, error } = await supabase.functions.invoke('fetch-market-data', {
       body: { type: 'batch-quotes', symbols: uncachedSymbols },
+      timeout: requestTimeout(_timeout),
     });
 
     if (error) throw error;
@@ -146,7 +150,7 @@ export const fetchMultipleQuotesRacing = async (
     for (const [yahooSym, quoteData] of Object.entries(data || {})) {
       const originalSymbol = yahooToOriginal.get(yahooSym) || yahooSym;
       const qd = quoteData as any;
-      if (qd && qd.price && Number.isFinite(qd.change) && Number.isFinite(qd.changePercent) && Number.isFinite(qd.previousClose)) {
+      if (yahooToOriginal.has(yahooSym) && isSourcedQuote(qd)) {
         const mapping = INDEX_MAPPINGS[originalSymbol];
         const result: StockQuote = {
           symbol: originalSymbol,
@@ -156,7 +160,7 @@ export const fetchMultipleQuotesRacing = async (
           changePercent: qd.changePercent,
           previousClose: qd.previousClose,
           volume: qd.volume,
-          source: qd.source || 'yahoo',
+          source: qd.source || 'unknown',
           timestamp: Date.now(),
         };
         quoteCache.set(originalSymbol, { quote: result, timestamp: Date.now() });
