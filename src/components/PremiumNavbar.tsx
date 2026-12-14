@@ -17,6 +17,8 @@ import StockSenseMark from './StockSenseMark';
 const NAV_LINKS = [
   { to: '/', label: 'Dashboard' },
   { to: '/research', label: 'Research' },
+  { to: '/screener', label: 'Screener' },
+  { to: '/agent', label: 'Signals' },
   { to: '/fii-dii', label: 'FII / DII' },
   { to: '/sectors', label: 'Sectors' },
   { to: '/heatmap', label: 'Heatmap' },
