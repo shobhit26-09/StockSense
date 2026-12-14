@@ -64,6 +64,32 @@ export const SEO_ROUTES: SeoRoute[] = [
     priority: '0.8',
   },
   {
+    path: '/screener',
+    title: 'NSE stock screener presets - near highs, volume surge, oversold | StockSense',
+    description:
+      'Five plain-rule screens over end-of-day NSE data: near 52-week highs, volume surge, oversold and more. Each match shows its exact rule and the numbers behind it.',
+    h1: 'NSE stock screener presets',
+    intro:
+      'Pick a screen, see which NSE stocks match, and read the exact rule and numbers behind every match before you look closer.',
+    related: [{ href: '/heatmap', label: 'Market heatmap' }, { href: '/sectors', label: 'Sector performance' }],
+    relatedLabel: 'Screening',
+    changefreq: 'hourly',
+    priority: '0.7',
+  },
+  {
+    path: '/research',
+    title: 'Your research workspace | StockSense',
+    description:
+      'A browser-local watchlist and research notebook: live quotes next to your own notes on the NSE stocks you follow, with a backup you can export. No trade execution.',
+    h1: 'A research notebook for the stocks you follow',
+    intro:
+      'Keep your own notes on the stocks you are watching, see the quote beside them, and export the notebook when you want a copy. Everything stays in this browser.',
+    related: [{ href: '/screener', label: 'Stock screener' }, { href: '/news', label: 'Market news' }],
+    relatedLabel: 'Research',
+    changefreq: 'weekly',
+    priority: '0.6',
+  },
+  {
     path: '/agent',
     title: 'Stock Signals & Trade Ideas for NSE — StockSense',
     description:
