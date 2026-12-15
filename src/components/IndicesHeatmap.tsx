@@ -117,6 +117,8 @@ const IndicesHeatmap = () => {
           )}
           <button
             onClick={() => fetchIndexData(true)}
+            type="button"
+            aria-label="Refresh index heatmap"
             className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded transition-all"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />

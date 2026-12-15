@@ -58,7 +58,7 @@ const BulkBlockDeals = () => {
                 tab === t ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground'
               }`}>{t}</button>
           ))}
-          <button onClick={load} className="ml-1 text-muted-foreground hover:text-foreground">
+          <button onClick={load} type="button" aria-label="Refresh bulk and block deals" className="ml-1 text-muted-foreground hover:text-foreground">
             <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
