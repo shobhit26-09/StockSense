@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, Search, UserRound } from 'lucide-react';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import ThemeToggle from './ThemeToggle';
@@ -18,7 +18,6 @@ const NAV_LINKS = [
   { to: '/', label: 'Dashboard' },
   { to: '/research', label: 'Research' },
   { to: '/screener', label: 'Screener' },
-  { to: '/agent', label: 'Signals' },
   { to: '/fii-dii', label: 'FII / DII' },
   { to: '/sectors', label: 'Sectors' },
   { to: '/heatmap', label: 'Heatmap' },
@@ -101,14 +100,14 @@ const PremiumNavbar = () => {
             {/* Desktop nav */}
             <div className="hidden lg:flex items-center gap-4">
               {NAV_LINKS.map((l) => (
-                <button
+                <Link
                   key={l.to}
-                  onClick={() => navigate(l.to)}
+                  to={l.to}
                   data-active={isActive(l.to)}
                   className="nav-link text-[13px] font-medium text-muted-foreground hover:text-foreground"
                 >
                   {l.label}
-                </button>
+                </Link>
               ))}
             </div>
           </div>
@@ -221,9 +220,10 @@ const PremiumNavbar = () => {
                 </div>
                 <div className="flex flex-col px-3 py-4">
                   {NAV_LINKS.map((l) => (
-                    <button
+                    <Link
                       key={l.to}
-                      onClick={() => { setMenuOpen(false); navigate(l.to); }}
+                      to={l.to}
+                      onClick={() => setMenuOpen(false)}
                       className={`flex items-center justify-between rounded-xl px-3 py-3 text-left font-display text-[15px] font-semibold transition-colors ${
                         isActive(l.to)
                           ? 'bg-accent text-foreground'
@@ -232,7 +232,7 @@ const PremiumNavbar = () => {
                     >
                       {l.label}
                       {isActive(l.to) && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-                    </button>
+                    </Link>
                   ))}
                   <button
                     onClick={() => { setMenuOpen(false); navigate('/agent'); }}
