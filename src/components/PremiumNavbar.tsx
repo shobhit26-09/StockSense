@@ -92,7 +92,7 @@ const PremiumNavbar = () => {
 
   return (
     <nav className="w-full pt-3 px-3">
-      <div className="glass-panel mx-auto max-w-[1200px] rounded-2xl px-4 lg:px-5">
+      <div className="glass-panel mx-auto max-w-[1200px] 2xl:max-w-[1320px] rounded-2xl px-4 lg:px-5">
         <div className="flex items-center justify-between gap-4 h-14">
           <div className="flex items-center gap-8 min-w-0">
             <Wordmark onClick={() => navigate('/')} />
@@ -104,7 +104,7 @@ const PremiumNavbar = () => {
                   key={l.to}
                   to={l.to}
                   data-active={isActive(l.to)}
-                  className="nav-link text-[13px] font-medium text-muted-foreground hover:text-foreground"
+                  className="nav-link whitespace-nowrap text-[13px] font-medium text-muted-foreground hover:text-foreground"
                 >
                   {l.label}
                 </Link>
@@ -164,7 +164,7 @@ const PremiumNavbar = () => {
 
             <button
               onClick={() => navigate('/agent')}
-              className="hidden 2xl:inline-flex items-center h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-all hover:bg-primary-light"
+              className="hidden 2xl:inline-flex items-center whitespace-nowrap h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-all hover:bg-primary-light"
             >
               Trade agent
             </button>
@@ -197,7 +197,7 @@ const PremiumNavbar = () => {
             ) : (
               <button
                 onClick={() => navigate('/auth')}
-                className="hidden sm:inline-flex h-9 items-center rounded-full border border-border px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
+                className="hidden sm:inline-flex h-9 items-center whitespace-nowrap rounded-full border border-border px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-muted"
               >
                 Sign in
               </button>
