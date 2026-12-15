@@ -105,6 +105,8 @@ const PremiumNewsFeed = ({ symbol }: PremiumNewsFeedProps) => {
         </div>
         <button
           onClick={refreshNews}
+          type="button"
+          aria-label="Refresh market news"
           disabled={loading}
           className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg transition-all disabled:opacity-50"
         >
