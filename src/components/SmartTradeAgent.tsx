@@ -126,14 +126,14 @@ const SmartTradeAgent = () => {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <Brain className="w-4 h-4 text-primary shrink-0" />
-          <h3 className="text-sm font-semibold tracking-tight text-foreground truncate">
+          <h2 className="text-sm font-semibold tracking-tight text-foreground truncate">
             Idea scanner
             {data?.session && (
               <span className="ml-2 text-[10px] font-normal text-muted-foreground uppercase tracking-wider">
                 · {sessionTitle[data.session.session]}
               </span>
             )}
-          </h3>
+          </h2>
           {data?.timestamp && (
             <span className="text-[10px] text-muted-foreground font-mono">
               {new Date(data.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}

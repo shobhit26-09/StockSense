@@ -46,7 +46,7 @@ const cr = (v: number) => {
 };
 const tone = (v: number) => (v >= 0 ? 'text-success' : 'text-destructive');
 const tint = (v: number, max: number) => {
-  const a = Math.min(Math.abs(v) / max, 1) * 0.22;
+  const a = Math.min(Math.abs(v) / max, 1) * 0.14;
   return { backgroundColor: `hsl(var(${v >= 0 ? '--success' : '--destructive'}) / ${a.toFixed(3)})` };
 };
 
