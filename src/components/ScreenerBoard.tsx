@@ -61,7 +61,7 @@ const ScreenerBoard = () => {
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-foreground">{r.s} <span className="font-normal text-muted-foreground">· {r.n}</span></div>
                   <div className="text-[11px] text-muted-foreground leading-snug mt-0.5">{preset.why(r)}</div>
-                  <div className="text-[10px] text-muted-foreground/70 mt-0.5">{r.sec}</div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">{r.sec}</div>
                 </div>
                 <div className="text-right shrink-0 font-mono text-[11px]">
                   <div className="text-foreground">₹{r.p.toFixed(2)}</div>
@@ -70,7 +70,7 @@ const ScreenerBoard = () => {
               </button>
             ))}
           </div>
-          <p className="mt-4 text-[10px] text-muted-foreground/80 leading-relaxed">
+          <p className="mt-4 text-[10px] text-muted-foreground leading-relaxed">
             Rules run on delayed, free end-of-day data. The 52-week high uses the highest close in the {data.sessions} sessions since January, not a full year. Screens narrow a list, they do not say what to buy.
           </p>
         </>

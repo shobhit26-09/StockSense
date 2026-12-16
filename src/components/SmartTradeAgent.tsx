@@ -230,9 +230,9 @@ const SmartTradeAgent = () => {
               <div className="mt-2 flex gap-1.5 overflow-x-auto">
                 {data.fiiDii.last5.slice().reverse().map((d, i) => (
                   <div key={i} className="flex-1 min-w-[60px] text-[10px] font-mono text-center">
-                    <div className="text-muted-foreground/60">{d.date.slice(5)}</div>
+                    <div className="text-muted-foreground">{d.date.slice(5)}</div>
                     <div className={flowTone(d.fii)}>{d.fii >= 0 ? '+' : ''}{d.fii.toFixed(0)}</div>
-                    <div className={`${flowTone(d.dii)} opacity-70`}>{d.dii >= 0 ? '+' : ''}{d.dii.toFixed(0)}</div>
+                    <div className={flowTone(d.dii)}>{d.dii >= 0 ? '+' : ''}{d.dii.toFixed(0)}</div>
                   </div>
                 ))}
               </div>
@@ -275,8 +275,8 @@ const SmartTradeAgent = () => {
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono mb-2">
                       <span className="text-muted-foreground">Entry <span className="text-foreground">₹{t.entry.toFixed(2)}</span></span>
-                      <span className="text-muted-foreground">SL <span className="text-destructive">₹{t.stopLoss.toFixed(2)}</span><span className="text-muted-foreground/60 ml-0.5">({slPct.toFixed(1)}%)</span></span>
-                      <span className="text-muted-foreground">Tgt <span className="text-success">₹{t.target.toFixed(2)}</span><span className="text-muted-foreground/60 ml-0.5">({tgtPct >= 0 ? '+' : ''}{tgtPct.toFixed(1)}%)</span></span>
+                      <span className="text-muted-foreground">SL <span className="text-destructive">₹{t.stopLoss.toFixed(2)}</span><span className="text-muted-foreground ml-0.5">({slPct.toFixed(1)}%)</span></span>
+                      <span className="text-muted-foreground">Tgt <span className="text-success">₹{t.target.toFixed(2)}</span><span className="text-muted-foreground ml-0.5">({tgtPct >= 0 ? '+' : ''}{tgtPct.toFixed(1)}%)</span></span>
                       <span className="text-muted-foreground ml-auto">R:R <span className="text-foreground">1:{rr.toFixed(1)}</span></span>
                     </div>
 
