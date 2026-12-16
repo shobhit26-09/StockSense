@@ -101,7 +101,7 @@ const PremiumNewsFeed = ({ symbol }: PremiumNewsFeedProps) => {
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2">
           <Newspaper className="w-4 h-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">Market News</h3>
+          <h2 className="text-sm font-semibold text-foreground">Market News</h2>
         </div>
         <button
           onClick={refreshNews}
@@ -126,9 +126,9 @@ const PremiumNewsFeed = ({ symbol }: PremiumNewsFeedProps) => {
             >
               <SourceLogo url={article.url} source={article.source} />
               <div className="flex-1 min-w-0">
-                <h4 className="text-[13px] text-foreground/90 group-hover:text-primary transition-colors line-clamp-2 mb-1 leading-relaxed font-medium">
+                <h3 className="text-[13px] text-foreground/90 group-hover:text-primary transition-colors line-clamp-2 mb-1 leading-relaxed font-medium">
                   {article.title}
-                </h4>
+                </h3>
                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                   <span className="font-medium truncate max-w-[120px]">{article.source}</span>
                   <span className="opacity-80">{getSentimentIcon(article.sentiment)}</span>
