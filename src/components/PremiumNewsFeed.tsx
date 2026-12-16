@@ -82,7 +82,7 @@ const PremiumNewsFeed = ({ symbol }: PremiumNewsFeedProps) => {
       <div className="premium-card p-5 h-full">
         <div className="flex items-center gap-3 mb-5">
           <Newspaper className="w-4 h-4 text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">Market News</h3>
+          <h2 className="text-sm font-semibold text-foreground">Market News</h2>
         </div>
         <div className="space-y-4">
           {[1, 2, 3, 4].map((i) => (
