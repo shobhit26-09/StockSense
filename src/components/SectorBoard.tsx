@@ -99,7 +99,7 @@ const FlowList = ({ title, icon, rows, empty }: { title: string; icon: React.Rea
     <div className="premium-card p-5">
       <div className="mb-4 flex items-center gap-2">
         {icon}
-        <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+        <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
       </div>
       {rows.length === 0 && <p className="text-sm text-muted-foreground">{empty}</p>}
       <ul className="space-y-3.5">
