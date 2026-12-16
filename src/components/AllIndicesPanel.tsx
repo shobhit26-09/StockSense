@@ -233,7 +233,7 @@ const AllIndicesPanel = () => {
                     {q && Number.isFinite(q.changePercent) ? (
                       <>
                         {pos ? '+' : ''}{fmt(q.change, dec)}{' '}
-                        <span className="block sm:inline opacity-80">({pos ? '+' : ''}{q.changePercent.toFixed(2)}%)</span>
+                        <span className="block sm:inline">({pos ? '+' : ''}{q.changePercent.toFixed(2)}%)</span>
                       </>
                     ) : '—'}
                   </td>
