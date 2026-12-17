@@ -38,4 +38,18 @@ describe('index quote correction from daily history', () => {
     expect(correctIndexQuote(q, { ...h, source: 'sample' }, now)).toEqual(q);
     expect(correctIndexQuote(q, { ...h, points: [] }, now)).toEqual(q);
   });
+  it('reports a closed session the daily history has not published yet against the last published close', () => {
+    const afterClose = Date.parse('2026-12-17T22:56:00Z'); // 18 Dec 04:26 IST
+    const lagging: HistorySeries = { symbol: '^CNXIT', source: 'yahoo', points: [
+      { t: Date.parse('2026-12-14T03:45:00Z'), c: 33937.5 },
+      { t: Date.parse('2026-12-15T03:45:00Z'), c: 33867.05078125 },
+      { t: Date.parse('2026-12-16T03:45:00Z'), c: 32949.80078125 },
+      { t: Date.parse('2026-12-17T03:45:00Z'), c: Number.NaN },
+    ] };
+    const stalePrev: StockQuote = { symbol: '^CNXIT', name: 'NIFTY IT', price: 32258.3, change: -1679.2, changePercent: -4.95, previousClose: 33937.5, source: 'yahoo', timestamp: Date.parse('2026-12-17T19:56:00Z') };
+    const corrected = correctIndexQuote(stalePrev, lagging, afterClose);
+    expect(corrected.previousClose).toBeCloseTo(32949.80078125);
+    expect(corrected.change).toBeCloseTo(-691.50078125);
+    expect(corrected.changePercent).toBeCloseTo(-2.0987, 3);
+  });
 });
