@@ -38,14 +38,24 @@ export async function quoteDeadline(promise, fallback, milliseconds = 10000) {
   try { return await Promise.race([promise, new Promise(resolve => { timer = setTimeout(() => resolve(fallback), milliseconds); })]); }
   finally { clearTimeout(timer); }
 }
-export function scheduledSession(date) {
+function istParts(date) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(part => [part.type, part.value]));
-  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return { label: 'Weekend · IST', tone: 'muted' };
+  return { weekday: parts.weekday, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+export function scheduledSession(date) {
+  const { weekday, minutes } = istParts(date);
+  if (weekday === 'Sat' || weekday === 'Sun') return { label: 'Weekend · IST', tone: 'muted' };
   if (minutes >= 540 && minutes < 555) return { label: 'Scheduled pre-market · IST', tone: 'warning' };
   if (minutes >= 555 && minutes < 930) return { label: 'Scheduled session · IST', tone: 'success' };
   if (minutes >= 930 && minutes < 960) return { label: 'Scheduled post-market · IST', tone: 'warning' };
   return { label: 'Outside scheduled session · IST', tone: 'muted' };
+}
+
+/** True only inside the 09:15-15:30 IST weekday session, whatever the viewer's clock says. */
+export function inLiveSession(date) {
+  const { weekday, minutes } = istParts(date);
+  return weekday !== 'Sat' && weekday !== 'Sun' && minutes >= 555 && minutes < 930;
 }
 
 export function parseResearchBackup(raw) {
