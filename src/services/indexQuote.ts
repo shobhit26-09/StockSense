@@ -20,7 +20,10 @@ export const correctIndexQuote = (quote: StockQuote, history: HistorySeries, now
   // index would read 0.00%. Report that completed session's own move instead, which is
   // what the exchange and every other quote page show at those hours.
   const earlier = [...history.points.slice(0, lastCompletedIndex)].reverse().find(usable);
-  if (earlier && Math.abs(quote.price - prev) < 1e-6) {
+  // The feed rounds the price to two decimals while the history keeps the raw close,
+  // so treat a difference inside a basis point as the same print.
+  const sameAsClose = Math.abs(quote.price - prev) <= Math.max(0.01, Math.abs(prev) * 1e-4);
+  if (earlier && sameAsClose) {
     const change = prev - earlier.c;
     return { ...quote, change, changePercent: (100 * change) / earlier.c, previousClose: earlier.c };
   }
