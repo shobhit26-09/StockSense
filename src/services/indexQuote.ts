@@ -35,8 +35,11 @@ export const correctIndexQuote = (quote: StockQuote, history: HistorySeries, now
   // Outside session hours the feed keeps reporting the last close as the price, so
   // price minus close is zero and every index would read a flat 0.00%. Report the
   // completed session's own move instead, which is what the exchange shows then.
-  const quoteDay = quote.timestamp ? istParts(quote.timestamp).day : '';
-  const outsideSession = quoteDay < today || (quoteDay === today && afterClose);
+  // Decide from the clock: a stale feed can stamp its last print with today's date.
+  const nowMinutes = istParts(now).minutes;
+  const weekday = new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' });
+  const weekend = weekday === 'Sat' || weekday === 'Sun';
+  const outsideSession = weekend || nowMinutes < 9 * 60 + 15 || nowMinutes >= CLOSE_MINUTES;
   const sameAsClose = Math.abs(quote.price - close) <= Math.max(0.01, Math.abs(close) * 1e-4);
   if (earlier && (outsideSession || sameAsClose)) {
     const change = close - earlier.c;
