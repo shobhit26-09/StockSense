@@ -16,6 +16,14 @@ describe('index quote correction from daily history', () => {
     expect(corrected.change).toBeCloseTo(-116.65);
     expect(corrected.changePercent).toBeCloseTo(-0.512, 2);
   });
+  it('shows the last completed session move before the next open, not a flat zero', () => {
+    const preOpen = Date.parse('2026-09-30T03:00:00Z'); // 08:30 IST, before the next session
+    const stale: StockQuote = { ...q, price: 22663.6, change: 0, changePercent: 0 };
+    const corrected = correctIndexQuote(stale, h, preOpen);
+    expect(corrected.previousClose).toBe(22780.25);
+    expect(corrected.change).toBeCloseTo(-116.65);
+    expect(corrected.changePercent).toBeCloseTo(-0.512, 2);
+  });
   it('never corrects from simulated or missing history', () => {
     expect(correctIndexQuote(q, { ...h, source: 'sample' }, now)).toEqual(q);
     expect(correctIndexQuote(q, { ...h, points: [] }, now)).toEqual(q);
