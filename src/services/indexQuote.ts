@@ -32,16 +32,14 @@ export const correctIndexQuote = (quote: StockQuote, history: HistorySeries, now
   if (lastIndex < 0) return { ...quote, change: Number.NaN, changePercent: Number.NaN, previousClose: Number.NaN };
   const close = history.points[lastIndex].c;
   const earlier = [...history.points.slice(0, lastIndex)].reverse().find(usable);
-  // Outside session hours the feed keeps reporting the last close as the price, so
-  // price minus close is zero and every index would read a flat 0.00%. Report the
-  // completed session's own move instead, which is what the exchange shows then.
-  // Decide from the clock: a stale feed can stamp its last print with today's date.
-  const nowMinutes = istParts(now).minutes;
-  const weekday = new Date(now).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' });
-  const weekend = weekday === 'Sat' || weekday === 'Sun';
-  const outsideSession = weekend || nowMinutes < 9 * 60 + 15 || nowMinutes >= CLOSE_MINUTES;
   const sameAsClose = Math.abs(quote.price - close) <= Math.max(0.01, Math.abs(close) * 1e-4);
-  if (earlier && (outsideSession || sameAsClose)) {
+  // A price that is newer than the last completed close is a print the daily history
+  // has not published yet: the session in progress, or a session that closed while
+  // Yahoo's daily bar was still empty. Report it against that close. Only when the
+  // feed is still carrying the completed close itself (pre-open, weekend, or a stale
+  // feed stamping an old print with today's date) report that session's own move.
+  const quoteIsNewer = Number.isFinite(quote.timestamp) && quote.timestamp > history.points[lastIndex].t;
+  if (earlier && (sameAsClose || !quoteIsNewer)) {
     const change = close - earlier.c;
     return { ...quote, change, changePercent: (100 * change) / earlier.c, previousClose: earlier.c };
   }
