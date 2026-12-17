@@ -8,8 +8,22 @@ export const correctIndexQuote = (quote: StockQuote, history: HistorySeries, now
   if (quote.source !== 'yahoo' || history.source !== 'yahoo' || !quote.price || !history.points.length) return quote;
   const day = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
   const currentDay = day(now);
-  const prev = [...history.points].reverse().find(p => day(p.t) < currentDay && now - p.t < 8 * 86_400_000 && Number.isFinite(p.c) && p.c > 0)?.c;
-  if (!prev) return { ...quote, change: Number.NaN, changePercent: Number.NaN, previousClose: Number.NaN };
+  const usable = (p: { t: number; c: number }) => Number.isFinite(p.c) && p.c > 0;
+  const lastCompletedIndex = history.points.reduce(
+    (found, p, i) => (day(p.t) < currentDay && now - p.t < 8 * 86_400_000 && usable(p) ? i : found),
+    -1,
+  );
+  if (lastCompletedIndex < 0) return { ...quote, change: Number.NaN, changePercent: Number.NaN, previousClose: Number.NaN };
+  const prev = history.points[lastCompletedIndex].c;
+  // Before the next session's first print, and again after the close, the feed reports
+  // the last completed close as the price, so price minus prev is exactly zero and every
+  // index would read 0.00%. Report that completed session's own move instead, which is
+  // what the exchange and every other quote page show at those hours.
+  const earlier = [...history.points.slice(0, lastCompletedIndex)].reverse().find(usable);
+  if (earlier && Math.abs(quote.price - prev) < 1e-6) {
+    const change = prev - earlier.c;
+    return { ...quote, change, changePercent: (100 * change) / earlier.c, previousClose: earlier.c };
+  }
   const change = quote.price - prev;
-  return { ...quote, change, changePercent: 100 * change / prev, previousClose: prev };
+  return { ...quote, change, changePercent: (100 * change) / prev, previousClose: prev };
 };
