@@ -1,36 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Activity, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
 import { fetchMultipleQuotesRacing } from '@/services/multiSourceDataService';
+import { HEATMAP_INDICES, buildHeatmapTiles } from '@/lib/heatmapTiles.js';
 
-interface IndexData {
+interface IndexTile {
   name: string;
   symbol: string;
-  displayName: string;
-  change: number;
+  available: boolean;
+  change?: number;
   value?: number;
 }
 
-const indices = [
-  { name: 'NIFTY 50', symbol: '^NSEI', displayName: 'NIFTY 50' },
-  { name: 'SENSEX', symbol: '^BSESN', displayName: 'SENSEX' },
-  { name: 'NIFTY Bank', symbol: '^NSEBANK', displayName: 'BANK NIFTY' },
-  { name: 'NIFTY IT', symbol: '^CNXIT', displayName: 'NIFTY IT' },
-  { name: 'NIFTY Midcap', symbol: '^NSEMDCP50', displayName: 'MIDCAP 50' },
-  { name: 'NIFTY Pharma', symbol: 'NIFTYPHARMA.NS', displayName: 'PHARMA' },
-  { name: 'NIFTY Auto', symbol: 'NIFTYAUTO.NS', displayName: 'AUTO' },
-  { name: 'NIFTY FMCG', symbol: 'NIFTYFMCG.NS', displayName: 'FMCG' },
-  { name: 'NIFTY Metal', symbol: 'NIFTYMETAL.NS', displayName: 'METAL' },
-  { name: 'NIFTY Realty', symbol: 'NIFTYREALTY.NS', displayName: 'REALTY' },
-  { name: 'NIFTY Energy', symbol: 'NIFTYENERGY.NS', displayName: 'ENERGY' },
-  { name: 'NIFTY Smallcap', symbol: '^NSEI', displayName: 'SMALLCAP' },
-];
-
-let cachedData: IndexData[] | null = null;
+let cachedData: IndexTile[] | null = null;
 let lastFetchTime = 0;
 const CACHE_DURATION = 20000;
 
 const IndicesHeatmap = () => {
-  const [indexData, setIndexData] = useState<IndexData[]>([]);
+  const [indexData, setIndexData] = useState<IndexTile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
 
@@ -41,16 +27,9 @@ const IndicesHeatmap = () => {
       setIsLoading(false);
       return;
     }
-    const symbols = indices.map(s => s.symbol);
+    const symbols = HEATMAP_INDICES.map(s => s.symbol);
     const results = await fetchMultipleQuotesRacing(symbols, 5000);
-    const processed: IndexData[] = indices.map((index) => {
-      const quote = results.get(index.symbol);
-      if (quote && quote.price > 0) {
-        return { name: index.displayName, symbol: index.symbol, displayName: index.displayName, change: quote.changePercent, value: quote.price };
-      }
-      const cached = cachedData?.find(s => s.symbol === index.symbol);
-      return cached || { name: index.displayName, symbol: index.symbol, displayName: index.displayName, change: 0 };
-    });
+    const processed = buildHeatmapTiles(HEATMAP_INDICES, results, cachedData) as IndexTile[];
     cachedData = processed;
     lastFetchTime = now;
     setIndexData(processed);
@@ -64,7 +43,14 @@ const IndicesHeatmap = () => {
     return () => clearInterval(t);
   }, [fetchIndexData]);
 
-  const getTileStyle = (change: number) => {
+  const getTileStyle = (change: number | null) => {
+    if (change === null) {
+      return {
+        background: 'transparent',
+        borderColor: 'hsl(var(--border))',
+        valueClass: 'text-muted-foreground',
+      };
+    }
     const intensity = Math.min(Math.abs(change) / 2.5, 1);
     if (change >= 0) {
       return {
@@ -95,6 +81,8 @@ const IndicesHeatmap = () => {
       </div>
     );
   }
+
+  const missing = indexData.filter((tile) => !tile.available).length;
 
   return (
     <div className="space-y-3">
@@ -128,11 +116,12 @@ const IndicesHeatmap = () => {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
         {indexData.map((index) => {
-          const s = getTileStyle(index.change);
-          const pos = index.change >= 0;
+          const change = index.available && Number.isFinite(index.change) ? (index.change as number) : null;
+          const s = getTileStyle(change);
+          const pos = (change ?? 0) >= 0;
           return (
             <div
-              key={index.symbol + index.displayName}
+              key={index.symbol}
               className="rounded-lg p-3 border transition-colors cursor-default"
               style={{ background: s.background, borderColor: s.borderColor }}
             >
@@ -140,23 +129,35 @@ const IndicesHeatmap = () => {
                 <span className="text-[10px] font-medium text-foreground/70 truncate leading-tight">
                   {index.name}
                 </span>
-                {pos
+                {change === null ? null : pos
                   ? <TrendingUp className={`w-3 h-3 ${s.valueClass} flex-shrink-0`} />
-                  : <TrendingDown className={`w-3 h-3 ${s.valueClass} flex-shrink-0`} />
-                }
+                  : <TrendingDown className={`w-3 h-3 ${s.valueClass} flex-shrink-0`} />}
               </div>
-              {index.value && (
-                <div className="text-xs font-mono font-semibold text-foreground mb-0.5">
-                  {index.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              {change === null ? (
+                <div className="text-sm font-mono font-bold text-muted-foreground" title="The feed returned no figure for this index">
+                  —
                 </div>
+              ) : (
+                <>
+                  {index.value ? (
+                    <div className="text-xs font-mono font-semibold text-foreground mb-0.5">
+                      {index.value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    </div>
+                  ) : null}
+                  <div className={`text-sm font-mono font-bold ${s.valueClass}`}>
+                    {pos ? '+' : ''}{change.toFixed(2)}%
+                  </div>
+                </>
               )}
-              <div className={`text-sm font-mono font-bold ${s.valueClass}`}>
-                {pos ? '+' : ''}{index.change.toFixed(2)}%
-              </div>
             </div>
           );
         })}
       </div>
+      {missing > 0 && (
+        <p className="text-[10px] text-muted-foreground">
+          — means the feed returned no figure for that index.
+        </p>
+      )}
     </div>
   );
 };
