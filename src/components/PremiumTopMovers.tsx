@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { inLiveSession } from '@/lib/research.js';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import CompanyLogo from '@/components/CompanyLogo';
@@ -17,11 +18,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'volume', label: 'Volume shockers' },
 ];
 
-const isLiveSession = (d = new Date()) => {
-  const day = d.getDay();
-  const m = d.getHours() * 60 + d.getMinutes();
-  return day > 0 && day < 6 && m >= 555 && m < 930;
-};
+
 
 const fmtVol = (n: number) =>
   n >= 1e7 ? `${(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(2)} L` : n.toLocaleString('en-IN');
@@ -97,7 +94,7 @@ const PremiumTopMovers = ({ limit = 6, expandable = false }: Props) => {
   }, [visible.map((r) => r.symbol).join(',')]);
 
   const indexLabel = INDEX_OPTIONS.find((o) => o.key === index)?.label;
-  const live = isLiveSession();
+  const live = inLiveSession(new Date());
   const busy = loading || (tab === 'volume' && avgLoading && !list.length);
 
   return (
