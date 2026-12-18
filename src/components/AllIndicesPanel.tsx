@@ -212,7 +212,7 @@ const AllIndicesPanel = () => {
           <thead>
             <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
               <th className="text-left font-medium py-3 pl-5 md:pl-7">Index name</th>
-              <th className="text-right font-medium py-3">Last traded</th>
+              <th className="text-right font-medium py-3">Last price</th>
               <th className="text-right font-medium py-3">Day change</th>
               <th className="text-right font-medium py-3 hidden md:table-cell">High</th>
               <th className="text-right font-medium py-3 hidden md:table-cell">Low</th>
@@ -237,7 +237,7 @@ const AllIndicesPanel = () => {
                       <div className="min-w-0">
                         <div className="font-medium text-foreground">{idx.label}</div>
                         <div className="text-[11px] text-muted-foreground font-mono whitespace-nowrap">
-                          {q ? (<><span className="hidden sm:inline">{timeStr(q.fetchedAt).day}, </span>{timeStr(q.fetchedAt).tm}</>) : (loading ? 'Loading…' : '—')}
+                          {q ? (<>updated <span className="hidden sm:inline">{timeStr(q.fetchedAt).day}, </span>{timeStr(q.fetchedAt).tm}</>) : (loading ? 'Loading…' : '—')}
                         </div>
                       </div>
                     </div>
