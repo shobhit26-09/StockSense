@@ -117,3 +117,82 @@ def candidate_actions(points, threshold=0.08):
             if abs(ratio - 1) > threshold:
                 out[points[index][0]] = ratio
     return out
+
+def reference_factors(symbol, start, end, url=None):
+    """raw close / adjusted close per session, from an independent adjusted series.
+
+    The Hugging Face dataset the site already uses publishes an adjusted close; the
+    ratio between it and the raw close steps on exactly the sessions where a
+    corporate action went ex. Used only to confirm which bhavcopy candidates are
+    real actions, never as the price source itself.
+    """
+    url = url or ("https://huggingface.co/datasets/tejhq/indian-markets/resolve/main/"
+                  "prices_adjusted/nse_2026.parquet")
+    try:
+        import duckdb
+    except ImportError:
+        return {}
+    try:
+        con = duckdb.connect()
+        con.execute("install httpfs; load httpfs")
+        rows = con.execute(
+            "select date, close, adj_close from read_parquet(?) where symbol = ? "
+            "and date between ? and ? order by date",
+            [url, symbol, start, end],
+        ).fetchall()
+    except Exception as error:
+        print(f"{symbol}: reference series unavailable ({error})")
+        return {}
+    out = {}
+    for day, close, adj in rows:
+        if close and adj and close > 0 and adj > 0:
+            out[day] = close / adj
+    return out
+
+
+def confirm_actions(candidates, factors=None, listed=None, band=0.20, tolerance=0.02):
+    """Keep the candidate sessions that are certainly corporate actions.
+
+    Three independent ways to be certain, any one is enough:
+    - the implied ratio is beyond any NSE price band (a 20% session move is the widest
+      the exchange allows, so a bigger jump cannot be a move);
+    - NSE listed that session as a split or bonus for the symbol (`listed`);
+    - an independent adjusted series steps by the same ratio on that session (`factors`).
+    """
+    factors = factors or {}
+    days = sorted(factors)
+    out = {}
+    for day, ratio in candidates.items():
+        if abs(ratio - 1) >= band:
+            out[day] = ratio
+            continue
+        if listed and day in listed:
+            out[day] = ratio
+            continue
+        before = [d for d in days if d < day]
+        after = [d for d in days if d >= day]
+        if before and after:
+            earlier, later = factors[before[-1]], factors[after[0]]
+            if earlier > 0 and abs(later / earlier - ratio) <= tolerance:
+                out[day] = ratio
+    return out
+
+
+def adjusted_closes(points, actions):
+    """Back-adjust a symbol's closes through the corporate actions that went ex.
+
+    `actions` maps an ex-date to the ratio the exchange applied (printed previous close
+    divided by the prior session's close). Every close before that date is multiplied by
+    the ratio, so closes printed after it stay untouched and the series carries no split
+    or bonus jump. Returns [(day, adjusted_close)] oldest first.
+    """
+    if not points:
+        return []
+    out = [None] * len(points)
+    factor = 1.0
+    for index in range(len(points) - 1, -1, -1):
+        day, close, _prev, _turnover = points[index]
+        out[index] = (day, close * factor)
+        if index > 0 and day in actions:
+            factor *= actions[day]
+    return out
