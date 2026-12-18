@@ -66,9 +66,9 @@ def cached_days(cache_dir):
 
 
 def read_day(path):
-    """{symbol: {"close": float, "prev": float, "turnover": float}} for EQ rows.
+    """{symbol: {"close": float, "prev": float, "turnover": float, "volume": float}} for EQ rows.
 
-    turnover is in lakhs of rupees, as the file reports it.
+    turnover is in lakhs of rupees and volume in shares, as the file reports them.
     """
     out = {}
     with open(path, newline="") as handle:
@@ -83,6 +83,7 @@ def read_day(path):
                     "close": float(row[at["CLOSE_PRICE"]]),
                     "prev": float(row[at["PREV_CLOSE"]]),
                     "turnover": float(row[at["TURNOVER_LACS"]]),
+                    "volume": float(row[at["TTL_TRD_QNTY"]]),
                 }
             except ValueError:
                 continue
@@ -90,13 +91,14 @@ def read_day(path):
 
 
 def load_series(cache_dir, symbols=None):
-    """{symbol: [(day, close, prev, turnover), ...]} oldest first, from the cache."""
+    """{symbol: [(day, close, prev, turnover, volume), ...]} oldest first, from the cache."""
     series = {}
     for day in cached_days(cache_dir):
         for symbol, row in read_day(day_path(cache_dir, day)).items():
             if symbols is not None and symbol not in symbols:
                 continue
-            series.setdefault(symbol, []).append((day, row["close"], row["prev"], row["turnover"]))
+            series.setdefault(symbol, []).append(
+                (day, row["close"], row["prev"], row["turnover"], row["volume"]))
     return series
 
 
@@ -191,8 +193,24 @@ def adjusted_closes(points, actions):
     out = [None] * len(points)
     factor = 1.0
     for index in range(len(points) - 1, -1, -1):
-        day, close, _prev, _turnover = points[index]
+        day, close, _prev, _turnover, _volume = points[index]
         out[index] = (day, close * factor)
         if index > 0 and day in actions:
             factor *= actions[day]
     return out
+
+def load_frame(cache_dir, symbols=None):
+    """Sessions as a pandas frame: date, symbol, adjusted close, volume, turnover in rupees.
+
+    Every close is back-adjusted through the confirmed corporate actions, so returns
+    across a split or bonus are real. Turnover comes out of the file in lakhs and is
+    converted to rupees to match what the site's thresholds expect.
+    """
+    import pandas as pd
+    rows = []
+    for symbol, points in load_series(cache_dir, symbols).items():
+        actions = confirm_actions(candidate_actions(points))
+        adjusted = dict(adjusted_closes(points, actions))
+        for day, _close, _prev, turnover, volume in points:
+            rows.append((pd.Timestamp(day), symbol, adjusted[day], volume, turnover * 100000.0))
+    return pd.DataFrame(rows, columns=["date", "symbol", "close", "volume", "turnover"])

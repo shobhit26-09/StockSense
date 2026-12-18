@@ -1,25 +1,23 @@
-"""Builds public/data/screener.json: per-stock metrics for the screener presets, from free NSE
-bhavcopy data (tejhq/indian-markets on Hugging Face). Same source and liquidity filter as
-build-sector-data.py. End-of-day data only. Usage: python3 scripts/build-screener-data.py
-(needs duckdb, pandas, numpy). No-op when the dataset has no newer trading day."""
-import json, math, os, datetime as dt
-import duckdb, numpy as np, pandas as pd
+"""Builds public/data/screener.json: per-stock metrics for the screener presets, from NSE's own
+daily bhavcopy file (see bhavcopy_lib.py), adjusted through confirmed corporate actions.
+End-of-day data only. Usage: python3 scripts/bhavcopy-backfill.py once, then
+python3 scripts/build-screener-data.py (needs pandas, numpy). No-op when no newer session is cached."""
+import json, math, os, sys, datetime as dt
+import numpy as np
+import pandas as pd
+sys.path.insert(0, os.path.dirname(__file__))
+from bhavcopy_lib import load_frame  # noqa: E402
 
-URL = "https://huggingface.co/datasets/tejhq/indian-markets/resolve/main/prices_adjusted/nse_2026.parquet"
 OUT = "public/data/screener.json"
 uni = json.load(open("src/data/nseUniverse.json"))["u"]
 sector_of = {s: sec for s, _, sec in uni}
 name_of = {s: n for s, n, _ in uni}
 
-c = duckdb.connect(); c.execute("install httpfs; load httpfs")
-df = c.execute(f"""select date, symbol, adj_close as close, turnover
-                   from read_parquet('{URL}') where series='EQ' and adj_close>0""").df()
-df = df[df.symbol.isin(sector_of)]
-df["date"] = pd.to_datetime(df["date"])
+df = load_frame("data/bhavcopy", set(sector_of))
 close = df.pivot(index="date", columns="symbol", values="close").sort_index().ffill(limit=3)
 turn = df.pivot(index="date", columns="symbol", values="turnover").sort_index()
 asof = close.index[-1]
-if os.path.exists(OUT):
+if os.path.exists(OUT) and "--force" not in sys.argv:
     try:
         if json.load(open(OUT)).get("asOf") == str(asof.date()):
             print("No new trading day; leaving", OUT, "unchanged."); raise SystemExit(0)
@@ -53,7 +51,7 @@ for s in syms:
 # JSON has no NaN: drop any stock with a missing metric rather than write invalid JSON.
 rows = [r for r in rows if all(math.isfinite(v) for v in r.values() if isinstance(v, float))]
 json.dump({"asOf": str(asof.date()), "generatedAt": dt.datetime.utcnow().isoformat() + "Z",
-           "source": "NSE bhavcopy via tejhq/indian-markets (end of day)",
+           "source": "NSE bhavcopy (end of day)",
            "sessions": int(len(close)), "universe": len(rows), "rows": rows},
           open(OUT, "w"), separators=(",", ":"), allow_nan=False)
 print("asof", asof.date(), "stocks", len(rows), "sessions", len(close))
