@@ -1,9 +1,10 @@
-name: Refresh sector and FII/DII data
+name: Refresh market data
 
-# Also rebuilds the screener presets dataset.
-# Runs on weekdays after the NSE close (17:49, 21:19 and 22:49 IST) to refresh sector data and FII/DII history.
-# On NSE holidays, or when the dataset has no new trading day yet, the script exits
-# without changes and nothing is committed. Free on public repos (standard runners).
+# Rebuilds the screener presets, the sector panel and FII/DII history from NSE's own
+# end-of-day bhavcopy file. Runs on weekdays after the close (17:49, 21:19 and 22:49 IST)
+# so a late or failed publication is picked up by the next run.
+# On an NSE holiday, or when no newer session has been published, the builders leave the
+# files untouched and nothing is committed. A file that fails validation is never committed.
 on:
   schedule:
     - cron: '19 12 * * 1-5'
@@ -15,13 +16,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: refresh-sectors
+  group: refresh-market-data
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,21 +30,41 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install duckdb pandas numpy xlrd
+      - run: pip install pandas numpy xlrd
+      - name: Restore the bhavcopy session cache
+        uses: actions/cache@v4
+        with:
+          path: data/bhavcopy
+          key: bhavcopy-${{ github.run_id }}
+          restore-keys: |
+            bhavcopy-
+      - name: Fetch the NSE bhavcopy sessions
+        run: python3 scripts/bhavcopy-backfill.py --sessions 140
+      - name: Require a usable cache
+        run: |
+          count=$(ls data/bhavcopy/*.csv 2>/dev/null | wc -l)
+          echo "cached sessions: $count"
+          if [ "$count" -lt 60 ]; then
+            echo "::error::only $count bhavcopy sessions cached, refusing to build"
+            exit 1
+          fi
       - name: Build sector data
         run: python3 scripts/build-sector-data.py
       - name: Build FII/DII data
         run: python3 scripts/build-fii-dii.py
       - name: Build screener data
         run: python3 scripts/build-screener-data.py
+      - name: Validate the generated files
+        run: python3 scripts/check-market-data.py
       - name: Commit if changed
         run: |
           if git diff --quiet -- public/data; then
-            echo "No change."
+            echo "No new session; nothing to commit."
             exit 0
           fi
+          asof=$(python3 -c "import json;print(json.load(open('public/data/screener.json'))['asOf'])")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data
-          git commit -m "Refresh sector and FII/DII data"
+          git commit -m "Refresh market data to ${asof}"
           git push
