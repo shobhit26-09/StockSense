@@ -1,10 +1,14 @@
 """Builds public/data/sectors.json: sector performance and an *estimated* money-flow
-proxy from free NSE bhavcopy data (tejhq/indian-markets on Hugging Face).
-Usage: python3 scripts/build-sector-data.py [--force]; no-op if the data has no newer trading day.   (needs duckdb, pandas, numpy)
+proxy from NSE's own daily bhavcopy file (see bhavcopy_lib.py), adjusted through confirmed
+corporate actions. Usage: python3 scripts/build-sector-data.py [--force]; no-op if no newer
+session is cached.   (needs pandas, numpy)
 Flow is price x volume pressure (turnover on up days minus down days). It is NOT FII/DII data."""
 import json, math, datetime as dt
 import os, sys, urllib.request, http.cookiejar
-import duckdb, numpy as np, pandas as pd
+import numpy as np
+import pandas as pd
+sys.path.insert(0, os.path.dirname(__file__))
+from bhavcopy_lib import load_frame  # noqa: E402
 
 def fetch_fii_dii():
     """Official NSE cash-market FII/FPI and DII net (Rs crore), market-wide. None on any failure."""
@@ -25,16 +29,11 @@ def fetch_fii_dii():
         print("FII/DII fetch failed:", e)
         return None
 
-URL = "https://huggingface.co/datasets/tejhq/indian-markets/resolve/main/prices_adjusted/nse_2026.parquet"
 uni = json.load(open("src/data/nseUniverse.json"))["u"]
 sector_of = {s: sec for s, _, sec in uni}
 name_of = {s: n for s, n, _ in uni}
 
-c = duckdb.connect(); c.execute("install httpfs; load httpfs")
-df = c.execute(f"""select date, symbol, adj_close as close, volume, turnover
-                   from read_parquet('{URL}') where series='EQ' and adj_close>0""").df()
-df = df[df.symbol.isin(sector_of)]
-df["date"] = pd.to_datetime(df["date"])
+df = load_frame("data/bhavcopy", set(sector_of))
 close = df.pivot(index="date", columns="symbol", values="close").sort_index()
 turn = df.pivot(index="date", columns="symbol", values="turnover").sort_index()
 close = close.ffill(limit=3)
@@ -108,7 +107,7 @@ for sec in sorted(set(sector_of[s] for s in syms)):
 mk = {"chg": {k: round(chg(mkt, n), 2) for k, n in [("1d", 1), ("1w", 5), ("1m", 21), ("3m", 63), ("6m", 126)]},
       "spark": [round(float(x), 2) for x in (mkt / mkt.iloc[-61]).iloc[-60:] * 100]}
 json.dump({"asOf": str(asof.date()), "generatedAt": dt.datetime.utcnow().isoformat() + "Z",
-           "source": "NSE bhavcopy via tejhq/indian-markets; sectors per niftyindices.com lists",
+           "source": "NSE bhavcopy (end of day); sectors per niftyindices.com lists",
            "universe": len(syms), "fiiDii": fii, "market": mk, "sectors": out}, open(OUT, "w"), separators=(",", ":"))
 for s in sorted(out, key=lambda x: -x["flow"]["pressure"]):
     print(f'{s["sector"][:34]:34} n={s["stocks"]:3} 1m={s["chg"]["1m"]:6} 3m={s["chg"]["3m"]:6} rs3m={s["rs"]["3m"]:6} press={s["flow"]["pressure"]:6} net={s["flow"]["net10"]:8} tt={s["flow"]["turnTrend"]}')
