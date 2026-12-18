@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# NSE bhavcopy cache (about 53 MB, rebuilt by scripts/bhavcopy-backfill.py)
+data/bhavcopy/
