@@ -2,6 +2,8 @@ import CountryFlag from '@/components/CountryFlag';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { correctIndexValue } from '@/services/indexQuote';
+import { useIndexHistory } from '@/hooks/useIndexHistory';
 import WorldMarketMap, { CountryMarket } from './WorldMarketMap';
 
 interface IndexDef {
@@ -71,6 +73,14 @@ const AllIndicesPanel = () => {
     []
   );
 
+  // Only the Indian rows have a daily series here; the feed's own previous close
+  // for them can be two sessions old.
+  const indiaSymbols = useMemo(
+    () => INDICES.filter(i => i.group === 'IN').map(i => i.symbol),
+    []
+  );
+  const history = useIndexHistory(indiaSymbols);
+
   const load = useCallback(async () => {
     try {
       const { data, error } = await supabase.functions.invoke('fetch-market-data', {
@@ -93,6 +103,12 @@ const AllIndicesPanel = () => {
           };
         }
       }
+      for (const sym of indiaSymbols) {
+        const series = history.get(sym);
+        const q = next[sym];
+        const value = series && q ? correctIndexValue(q.price, series, Date.now(), q.fetchedAt) : null;
+        if (q && value) next[sym] = { ...q, ...value };
+      }
       setQuotes(next);
       setLastUpdate(new Date());
     } catch (e) {
@@ -100,7 +116,7 @@ const AllIndicesPanel = () => {
     } finally {
       setLoading(false);
     }
-  }, [symbols]);
+  }, [symbols, indiaSymbols, history]);
 
   useEffect(() => {
     load();
