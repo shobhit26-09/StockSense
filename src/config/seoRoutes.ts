@@ -67,7 +67,7 @@ export const SEO_ROUTES: SeoRoute[] = [
     path: '/screener',
     title: 'NSE stock screener presets - near highs, volume surge, oversold | StockSense',
     description:
-      'Five plain-rule screens over end-of-day NSE data: near 52-week highs, volume surge, oversold and more. Each match shows its exact rule and the numbers behind it.',
+      'Five plain-rule screens over end-of-day NSE data: near highs, volume surge, oversold and more. Each match shows its exact rule and the numbers behind it.',
     h1: 'NSE stock screener presets',
     intro:
       'Pick a screen, see which NSE stocks match, and read the exact rule and numbers behind every match before you look closer.',
