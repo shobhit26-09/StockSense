@@ -71,7 +71,7 @@ const ScreenerBoard = () => {
             ))}
           </div>
           <p className="mt-4 text-[10px] text-muted-foreground leading-relaxed">
-            Rules run on delayed, free end-of-day data. The 52-week high uses the highest close in the {data.sessions} sessions since January, not a full year. Screens narrow a list, they do not say what to buy.
+            Rules run on delayed, free end-of-day data. The high is the highest close across the {data.sessions} trading sessions loaded here, not a full calendar year. Screens narrow a list, they do not say what to buy.
           </p>
         </>
       )}
