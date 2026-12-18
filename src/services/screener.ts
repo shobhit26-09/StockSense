@@ -27,7 +27,7 @@ const sgn = (v: number, d = 1) => `${v >= 0 ? '+' : ''}${v.toFixed(d)}%`;
 export const PRESETS: Preset[] = [
   {
     id: 'near-high', label: 'Near highs on volume',
-    rule: 'Within 3% of its highest close this year, above its 50-day average, last session turnover at least 1.5x the 20-day average.',
+    rule: 'Within 3% of its highest close across the sessions loaded, above its 50-day average, last session turnover at least 1.5x the 20-day average.',
     caveat: 'Strength can already be priced in. A move near a high can reverse.',
     test: (r) => r.hi >= -3 && r.ma50 > 0 && r.vx >= 1.5,
     sort: (a, b) => b.vx - a.vx,
