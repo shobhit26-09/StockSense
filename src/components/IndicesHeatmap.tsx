@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Activity, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
 import { fetchMultipleQuotesRacing } from '@/services/multiSourceDataService';
 import { HEATMAP_INDICES, buildHeatmapTiles } from '@/lib/heatmapTiles.js';
+import { correctIndexValue } from '@/services/indexQuote';
+import { useIndexHistory } from '@/hooks/useIndexHistory';
 
 interface IndexTile {
   name: string;
@@ -12,6 +14,7 @@ interface IndexTile {
 }
 
 let cachedData: IndexTile[] | null = null;
+let cachedWithHistory = false;
 let lastFetchTime = 0;
 const CACHE_DURATION = 20000;
 
@@ -19,23 +22,33 @@ const IndicesHeatmap = () => {
   const [indexData, setIndexData] = useState<IndexTile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const history = useIndexHistory(HEATMAP_INDICES.map((index) => index.symbol));
 
   const fetchIndexData = useCallback(async (force = false) => {
     const now = Date.now();
-    if (!force && cachedData && now - lastFetchTime < CACHE_DURATION) {
+    if (!force && cachedData && cachedWithHistory && now - lastFetchTime < CACHE_DURATION) {
       setIndexData(cachedData);
       setIsLoading(false);
       return;
     }
     const symbols = HEATMAP_INDICES.map(s => s.symbol);
     const results = await fetchMultipleQuotesRacing(symbols, 5000);
-    const processed = buildHeatmapTiles(HEATMAP_INDICES, results, cachedData) as IndexTile[];
+    // The feed's own previous close for an index can be two sessions old. Measure
+    // the day change against the daily closes it actually published instead.
+    const corrected = new Map(results);
+    corrected.forEach((quote, symbol) => {
+      const series = history.get(symbol);
+      const value = series ? correctIndexValue(quote.price, series, Date.now(), quote.timestamp) : null;
+      if (value) corrected.set(symbol, { ...quote, ...value });
+    });
+    const processed = buildHeatmapTiles(HEATMAP_INDICES, corrected, cachedData) as IndexTile[];
     cachedData = processed;
+    cachedWithHistory = history.size > 0;
     lastFetchTime = now;
     setIndexData(processed);
     setLastUpdate(new Date());
     setIsLoading(false);
-  }, []);
+  }, [history]);
 
   useEffect(() => {
     fetchIndexData();
