@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correctIndexQuote } from '../indexQuote';
+import { correctIndexQuote, correctIndexValue } from '../indexQuote';
 import type { StockQuote } from '../multiSourceDataService';
 import type { HistorySeries } from '../historyService';
 const now = Date.parse('2026-09-29T08:00:00Z');
@@ -51,5 +51,34 @@ describe('index quote correction from daily history', () => {
     expect(corrected.previousClose).toBeCloseTo(32949.80078125);
     expect(corrected.change).toBeCloseTo(-691.50078125);
     expect(corrected.changePercent).toBeCloseTo(-2.0987, 3);
+  });
+});
+
+describe('correctIndexValue for a raw index price', () => {
+  const lagging: HistorySeries = { symbol: '^CNXIT', source: 'yahoo', points: [
+    { t: Date.parse('2026-12-14T03:45:00Z'), c: 33937.5 },
+    { t: Date.parse('2026-12-15T03:45:00Z'), c: 33867.05078125 },
+    { t: Date.parse('2026-12-16T03:45:00Z'), c: 32949.80078125 },
+    { t: Date.parse('2026-12-17T03:45:00Z'), c: Number.NaN },
+  ] };
+  const afterClose = Date.parse('2026-12-17T22:56:00Z'); // 18 Dec 04:26 IST
+
+  it('measures a price the daily history has not published against the last published close', () => {
+    const value = correctIndexValue(32258.3, lagging, afterClose, afterClose);
+    expect(value).not.toBeNull();
+    expect(value!.previousClose).toBeCloseTo(32949.80078125);
+    expect(value!.change).toBeCloseTo(-691.50078125);
+    expect(value!.changePercent).toBeCloseTo(-2.0987, 3);
+  });
+
+  it('reports the completed session move when the price is that close', () => {
+    const value = correctIndexValue(32949.80078125, lagging, afterClose, afterClose);
+    expect(value!.previousClose).toBeCloseTo(33867.05078125);
+    expect(value!.changePercent).toBeCloseTo(-2.7088, 3);
+  });
+
+  it('never corrects from simulated history or a missing price', () => {
+    expect(correctIndexValue(32258.3, { ...lagging, source: 'sample' }, afterClose, afterClose)).toBeNull();
+    expect(correctIndexValue(Number.NaN, lagging, afterClose, afterClose)).toBeNull();
   });
 });
