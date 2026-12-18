@@ -28,6 +28,10 @@ describe('screener presets', () => {
     expect(r.total).toBe(2);
     expect(r.rows.map((x) => x.s)).toEqual(['B']);
   });
+  it('does not claim a longer window than the loaded sessions', () => {
+    // The dataset is a trailing window of cached sessions, not a calendar year or 52 weeks.
+    for (const p of PRESETS) expect(`${p.rule} ${p.caveat}`).not.toMatch(/52-week|52 week|this year|since January|all-time/i);
+  });
   it('every preset has a rule and a caveat', () => {
     for (const p of PRESETS) { expect(p.rule.length).toBeGreaterThan(20); expect(p.caveat.length).toBeGreaterThan(10); }
   });
