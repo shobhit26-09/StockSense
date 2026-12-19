@@ -7,6 +7,72 @@ interface FundamentalAnalysisProps {
   data: any;
 }
 
+/** Yahoo reports debt-to-equity as a percentage (44.33 means 44.33%), and the
+ * rest of this page treats it the same way. Printed bare it reads as a ratio of
+ * 44 times equity, so convert it to the ratio a reader expects. */
+export const formatDebtToEquity = (percent: number | null | undefined): string => {
+  if (percent === null || percent === undefined || !Number.isFinite(percent)) return 'N/A';
+  return (percent / 100).toFixed(2);
+};
+
+/** Rule-based 0-100 score. Each available factor contributes at most 25 points,
+ * so the total has to be divided by the points actually on offer: the old code
+ * averaged those 25-point factors and printed the result out of 100, which capped
+ * every company at 25/100 and left the "Strong" badge unreachable. Estimated
+ * inputs count 10 of 25, so they still lower the score. */
+export const scoreFundamentals = (f: {
+  peRatio: number | null; roe: number | null; debtToEquity: number | null;
+  currentRatio: number | null; operatingMargin: number | null; isEstimated?: boolean;
+}): number => {
+  let score = 0;
+  let max = 0;
+  const real = !f.isEstimated;
+
+  if (real && f.peRatio !== null) {
+    max += 25;
+    if (f.peRatio > 0 && f.peRatio < 15) score += 25;
+    else if (f.peRatio <= 25) score += 20;
+    else if (f.peRatio <= 35) score += 15;
+    else score += 5;
+  }
+  if (real && f.roe !== null) {
+    max += 25;
+    if (f.roe > 20) score += 25;
+    else if (f.roe > 15) score += 20;
+    else if (f.roe > 10) score += 15;
+    else score += 5;
+  }
+  if (real && f.debtToEquity !== null) {
+    max += 25;
+    if (f.debtToEquity < 50) score += 25;
+    else if (f.debtToEquity < 100) score += 15;
+    else score += 5;
+  }
+  if (real && f.currentRatio !== null) {
+    max += 25;
+    if (f.currentRatio >= 1.5 && f.currentRatio <= 3) score += 25;
+    else if (f.currentRatio >= 1) score += 15;
+    else score += 5;
+  }
+  if (real && f.operatingMargin !== null) {
+    max += 25;
+    if (f.operatingMargin > 20) score += 25;
+    else if (f.operatingMargin > 15) score += 20;
+    else if (f.operatingMargin > 10) score += 15;
+    else score += 5;
+  }
+
+  if (max === 0) {
+    // Only estimated inputs: keep them, but at 10 of 25 points each.
+    if (f.peRatio !== null) { score += 10; max += 25; }
+    if (f.roe !== null) { score += 10; max += 25; }
+    if (f.currentRatio !== null) { score += 10; max += 25; }
+    if (max === 0) return 50;
+  }
+
+  return Math.round((score / max) * 100);
+};
+
 const FundamentalAnalysis: React.FC<FundamentalAnalysisProps> = ({ data }) => {
   // Extract real data from the API response
   const getFinancialData = () => {
@@ -93,69 +159,7 @@ const FundamentalAnalysis: React.FC<FundamentalAnalysisProps> = ({ data }) => {
     return num.toFixed(2);
   };
 
-  // Enhanced scoring system using real data
-  const getFundamentalScore = (): number => {
-    let score = 0;
-    let factors = 0;
-
-    // PE Ratio scoring (only if available and not estimated)
-    if (fundamentals.peRatio !== null && !fundamentals.isEstimated) {
-      if (fundamentals.peRatio > 0 && fundamentals.peRatio < 15) { score += 25; }
-      else if (fundamentals.peRatio <= 25) { score += 20; }
-      else if (fundamentals.peRatio <= 35) { score += 15; }
-      else { score += 5; }
-      factors++;
-    }
-
-    // ROE scoring (only if available and not estimated)
-    if (fundamentals.roe !== null && !fundamentals.isEstimated) {
-      if (fundamentals.roe > 20) { score += 25; }
-      else if (fundamentals.roe > 15) { score += 20; }
-      else if (fundamentals.roe > 10) { score += 15; }
-      else { score += 5; }
-      factors++;
-    }
-
-    // Debt to Equity (only if available and not estimated)
-    if (fundamentals.debtToEquity !== null && !fundamentals.isEstimated) {
-      if (fundamentals.debtToEquity < 50) { score += 25; }
-      else if (fundamentals.debtToEquity < 100) { score += 15; }
-      else { score += 5; }
-      factors++;
-    }
-
-    // Current Ratio (only if available and not estimated)
-    if (fundamentals.currentRatio !== null && !fundamentals.isEstimated) {
-      if (fundamentals.currentRatio >= 1.5 && fundamentals.currentRatio <= 3) { score += 25; }
-      else if (fundamentals.currentRatio >= 1) { score += 15; }
-      else { score += 5; }
-      factors++;
-    }
-
-    // Operating Margin (only if available and not estimated)
-    if (fundamentals.operatingMargin !== null && !fundamentals.isEstimated) {
-      if (fundamentals.operatingMargin > 20) { score += 25; }
-      else if (fundamentals.operatingMargin > 15) { score += 20; }
-      else if (fundamentals.operatingMargin > 10) { score += 15; }
-      else { score += 5; }
-      factors++;
-    }
-
-    // If no real factors available, use estimated data with lower weight
-    if (factors === 0) {
-      // Use estimated data but with reduced confidence
-      if (fundamentals.peRatio !== null) { score += 10; factors++; }
-      if (fundamentals.roe !== null) { score += 10; factors++; }
-      if (fundamentals.currentRatio !== null) { score += 10; factors++; }
-      
-      if (factors === 0) return 50; // Default if no data
-      return Math.round(score / factors);
-    }
-
-    return Math.round(score / factors);
-  };
-
-  const fundamentalScore = getFundamentalScore();
+  const fundamentalScore = scoreFundamentals(fundamentals);
 
   const getScoreColor = (score: number): string => {
     if (score >= 80) return 'text-success';
@@ -226,7 +230,7 @@ const FundamentalAnalysis: React.FC<FundamentalAnalysisProps> = ({ data }) => {
           rows={[
             { label: 'Current Ratio', value: formatRatio(fundamentals.currentRatio), desc: 'Short-term liquidity' },
             { label: 'Quick Ratio', value: formatRatio(fundamentals.quickRatio), desc: 'Immediate liquidity' },
-            { label: 'Debt to Equity', value: formatRatio(fundamentals.debtToEquity), desc: 'Leverage' },
+            { label: 'Debt to Equity', value: formatDebtToEquity(fundamentals.debtToEquity), desc: 'Debt ÷ equity, as a ratio' },
             { label: 'Beta', value: formatRatio(fundamentals.beta), desc: 'Market risk' },
             { label: 'Book Value', value: formatNumber(fundamentals.bookValue), desc: 'Per share' },
           ]}
