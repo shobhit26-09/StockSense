@@ -17,6 +17,21 @@ interface StockChartProps {
   onSearchClick?: () => void;
 }
 
+/** TradingView symbol for a Yahoo-style ticker. Yahoo sends lower-case suffixes
+ * ("reliance.ns"), so upper-case before stripping the exchange suffix: the old
+ * order produced "BSE:RELIANCE.NS", which TradingView rejects, and the chart
+ * then sat on its symbol-search state. The quote on this page is the NSE
+ * listing, so .NS charts NSE and .BO charts BSE. */
+export const convertToTradingViewSymbol = (stockSymbol: string): string => {
+  const raw = (stockSymbol || '').trim();
+  if (!raw || raw === 'N/A') return 'BSE:SENSEX';
+  const upper = raw.toUpperCase();
+  const exchange = upper.endsWith('.BO') ? 'BSE' : 'NSE';
+  const base = upper.replace(/\.(NS|BO)$/, '');
+  const alias: Record<string, string> = { HDFC: 'HDFCBANK' };
+  return `${exchange}:${alias[base] ?? base}`;
+};
+
 const StockChart = ({ data, onSearchClick }: StockChartProps) => {
   const { isDark } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -30,35 +45,6 @@ const StockChart = ({ data, onSearchClick }: StockChartProps) => {
   // a change that looks fabricated. This header describes the chart only.
   const symbol = data?.info?.symbol || 'N/A';
   const companyName = data?.info?.longName || data?.info?.shortName || 'Unknown Company';
-
-  // Enhanced symbol conversion for better TradingView compatibility
-  const convertToTradingViewSymbol = (stockSymbol: string): string => {
-    if (!stockSymbol || stockSymbol === 'N/A') return 'BSE:SENSEX';
-    
-    // Clean the symbol
-    let baseSymbol = stockSymbol.replace('.NS', '').replace('.BO', '').toUpperCase();
-    
-    // Popular Indian stocks mapping for better accuracy
-    const symbolMapping: { [key: string]: string } = {
-      'RELIANCE': 'BSE:RELIANCE',
-      'TCS': 'BSE:TCS',
-      'INFY': 'BSE:INFY',
-      'HDFC': 'BSE:HDFCBANK',
-      'HDFCBANK': 'BSE:HDFCBANK',
-      'ICICIBANK': 'BSE:ICICIBANK',
-      'SBIN': 'BSE:SBIN',
-      'BHARTIARTL': 'BSE:BHARTIARTL',
-      'ITC': 'BSE:ITC',
-      'KOTAKBANK': 'BSE:KOTAKBANK',
-      'LT': 'BSE:LT',
-      'ASIANPAINT': 'BSE:ASIANPAINT',
-      'MARUTI': 'BSE:MARUTI',
-      'WIPRO': 'BSE:WIPRO',
-      'TECHM': 'BSE:TECHM'
-    };
-    
-    return symbolMapping[baseSymbol] || `BSE:${baseSymbol}`;
-  };
 
   const createTradingViewWidget = () => {
     if (!containerRef.current) return;
