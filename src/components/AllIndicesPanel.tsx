@@ -184,6 +184,9 @@ const AllIndicesPanel = () => {
         <div className="relative h-[340px] md:h-[440px] rounded-[1.5rem] border border-white/10 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,.28)]">
           <WorldMarketMap countries={countryMarkets} />
         </div>
+        <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
+          Each country label is the average of the indices listed for that country, not one index's published change. Hover a country to see each index, its level and its own change.
+        </p>
       </div>
 
       {/* Tabs */}
