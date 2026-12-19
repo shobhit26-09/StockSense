@@ -1,234 +1,172 @@
-import PremiumLoader from '@/components/PremiumLoader';
-
 import { Button } from '@/components/ui/button';
 import { Search, Maximize2, RefreshCw } from 'lucide-react';
-import { useTheme } from '@/contexts/ThemeContext';
-import { useEffect, useRef, useState } from 'react';
-
-// Declare TradingView types
-declare global {
-  interface Window {
-    TradingView: any;
-  }
-}
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { fetchHistory, type HistoryRange, type HistorySeries } from '@/services/historyService';
 
 interface StockChartProps {
   data: any;
   onSearchClick?: () => void;
 }
 
-/** TradingView symbol for a Yahoo-style ticker. Yahoo sends lower-case suffixes
- * ("reliance.ns"), so upper-case before stripping the exchange suffix: the old
- * order produced "BSE:RELIANCE.NS", which TradingView rejects, and the chart
- * then sat on its symbol-search state. The quote on this page is the NSE
- * listing, so .NS charts NSE and .BO charts BSE. */
-export const convertToTradingViewSymbol = (stockSymbol: string): string => {
-  const raw = (stockSymbol || '').trim();
-  if (!raw || raw === 'N/A') return 'BSE:SENSEX';
-  const upper = raw.toUpperCase();
-  const exchange = upper.endsWith('.BO') ? 'BSE' : 'NSE';
-  const base = upper.replace(/\.(NS|BO)$/, '');
-  const alias: Record<string, string> = { HDFC: 'HDFCBANK' };
-  return `${exchange}:${alias[base] ?? base}`;
+/** Yahoo sends lower-case tickers ("reliance.ns"), so upper-case before reading
+ * the suffix. The exchange is taken from that suffix, because the page's
+ * reference quote is the NSE listing. */
+export const parseTicker = (symbol: string): { base: string; exchange: 'NSE' | 'BSE'; yahoo: string } => {
+  const raw = (symbol || '').trim().toUpperCase();
+  const exchange = raw.endsWith('.BO') ? 'BSE' : 'NSE';
+  const base = raw.replace(/\.(NS|BO)$/, '');
+  const usable = base && base !== 'N/A';
+  return { base, exchange, yahoo: usable ? `${base}.${exchange === 'BSE' ? 'BO' : 'NS'}` : '' };
 };
 
+const RANGES: { key: HistoryRange; label: string }[] = [
+  { key: '1mo', label: '1M' },
+  { key: '3mo', label: '3M' },
+  { key: '6mo', label: '6M' },
+  { key: '1y', label: '1Y' },
+];
+
+const fmt = (v: number) =>
+  v.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+
 const StockChart = ({ data, onSearchClick }: StockChartProps) => {
-  const { isDark } = useTheme();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const widgetRef = useRef<any>(null);
-  const [currentSymbol, setCurrentSymbol] = useState('BSE:SENSEX');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  // The price on this page comes from the sourced reference quote above, not
-  // from the static page data: its previous close can be stale, which produces
-  // a change that looks fabricated. This header describes the chart only.
-  const symbol = data?.info?.symbol || 'N/A';
+  const ticker = parseTicker(data?.info?.symbol || '');
   const companyName = data?.info?.longName || data?.info?.shortName || 'Unknown Company';
-
-  const createTradingViewWidget = () => {
-    if (!containerRef.current) return;
-
-    // Clear any existing widget
-    if (widgetRef.current) {
-      try {
-        widgetRef.current.remove();
-      } catch (e) {
-        console.log('Error removing existing widget:', e);
-      }
-    }
-
-    containerRef.current.innerHTML = '';
-    setIsLoading(true);
-
-    const tradingViewSymbol = data?.info?.symbol ? convertToTradingViewSymbol(data.info.symbol) : 'BSE:SENSEX';
-    setCurrentSymbol(tradingViewSymbol);
-
-    console.log('Creating TradingView widget with symbol:', tradingViewSymbol);
-
-    // Enhanced widget configuration
-    const isMobile = window.innerWidth < 768;
-    const widgetConfig = {
-      "width": "100%",
-      "height": isFullscreen ? "700" : isMobile ? "400" : "500",
-      "symbol": tradingViewSymbol,
-      "interval": "D",
-      "timezone": "Asia/Kolkata",
-      "theme": isDark ? "dark" : "light",
-      "style": "1",
-      "locale": "en",
-      "toolbar_bg": isDark ? "#0a0a0a" : "#ffffff",
-      "enable_publishing": false,
-      "withdateranges": true,
-      "hide_side_toolbar": isMobile,
-      "allow_symbol_change": true,
-      "popup_width": "1000",
-      "popup_height": "650",
-      "no_referral_id": true,
-      "container_id": "tradingview_widget",
-      "studies": [
-        "RSI@tv-basicstudies"
-      ],
-      "calendar": false,
-      "support_host": "https://www.tradingview.com"
-    };
-
-    // Create widget container
-    const widgetDiv = document.createElement('div');
-    widgetDiv.id = 'tradingview_widget';
-    widgetDiv.style.height = widgetConfig.height + 'px';
-    widgetDiv.style.width = '100%';
-    widgetDiv.style.borderRadius = '12px';
-    widgetDiv.style.overflow = 'hidden';
-    containerRef.current.appendChild(widgetDiv);
-
-    // Load TradingView script
-    if (!window.TradingView) {
-      const script = document.createElement('script');
-      script.type = 'text/javascript';
-      script.src = 'https://s3.tradingview.com/tv.js';
-      script.onload = () => initializeWidget(widgetConfig);
-      script.onerror = () => {
-        console.error('Failed to load TradingView script');
-        setIsLoading(false);
-      };
-      document.head.appendChild(script);
-    } else {
-      initializeWidget(widgetConfig);
-    }
-  };
-
-  const initializeWidget = (config: any) => {
-    try {
-      if (window.TradingView && window.TradingView.widget) {
-        widgetRef.current = new window.TradingView.widget(config);
-        
-        // Enhanced loading management
-        setTimeout(() => {
-          setIsLoading(false);
-        }, 1500);
-        
-        console.log('TradingView widget initialized successfully');
-      } else {
-        console.error('TradingView widget not available');
-        setIsLoading(false);
-      }
-    } catch (error) {
-      console.error('Error initializing TradingView widget:', error);
-      setIsLoading(false);
-    }
-  };
-
-  const refreshChart = () => {
-    setIsLoading(true);
-    createTradingViewWidget();
-  };
-
-  const toggleFullscreen = () => {
-    setIsFullscreen(!isFullscreen);
-    setTimeout(() => {
-      createTradingViewWidget();
-    }, 100);
-  };
+  const [range, setRange] = useState<HistoryRange>('3mo');
+  const [series, setSeries] = useState<HistorySeries | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      createTradingViewWidget();
-    }, 100);
+    let cancelled = false;
+    if (!ticker.yahoo) { setSeries(null); setLoading(false); return; }
+    setLoading(true);
+    fetchHistory(ticker.yahoo, range)
+      .then((next) => { if (!cancelled) setSeries(next); })
+      .catch(() => { if (!cancelled) setSeries(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [ticker.yahoo, range, reloadKey]);
 
-    // Handle window resize for mobile optimization
-    const handleResize = () => {
-      if (window.innerWidth < 768) {
-        setTimeout(createTradingViewWidget, 200);
-      }
-    };
+  const refresh = useCallback(() => setReloadKey((n) => n + 1), []);
 
-    window.addEventListener('resize', handleResize);
+  const chart = useMemo(() => {
+    if (!series || series.source !== 'yahoo' || series.points.length < 2) return null;
+    const points = series.points.filter((p) => Number.isFinite(p.c) && p.c > 0);
+    if (points.length < 2) return null;
+    return { points, first: points[0].c, last: points[points.length - 1].c };
+  }, [series]);
 
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', handleResize);
-      if (widgetRef.current) {
-        try {
-          widgetRef.current.remove();
-        } catch (e) {
-          console.log('Cleanup error:', e);
-        }
-      }
-    };
-  }, [data?.info?.symbol, isDark, isFullscreen]);
+  const up = chart ? chart.last >= chart.first : true;
+  const color = up ? '#22c55e' : '#ef4444';
+  const unavailable = !loading && !chart;
 
   return (
     <div className="p-5">
-      {/* Minimal header: ticker label + monospace price + controls */}
       <div className="flex items-start justify-between gap-4 mb-5 pb-4 border-b border-border/40">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-            <span className="font-mono">{currentSymbol}</span>
-            <span>TradingView chart · may be delayed</span>
+            <span className="font-mono">{ticker.base || '—'}</span>
+            <span>{ticker.exchange} · daily closes</span>
           </div>
-          <h2 className="text-lg font-semibold text-foreground mt-1 tracking-tight">Price Chart</h2>
+          <h2 className="text-lg font-semibold text-foreground mt-1 tracking-tight">Price chart</h2>
           {companyName !== 'Unknown Company' && (
             <p className="text-xs text-muted-foreground truncate mt-0.5">{companyName}</p>
           )}
         </div>
-
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-1">
-            <Button onClick={refreshChart} variant="ghost" size="sm" disabled={isLoading} className="h-8 w-8 p-0">
-              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+        <div className="flex items-center gap-1 shrink-0">
+          <Button onClick={refresh} variant="ghost" size="sm" disabled={loading} className="h-8 w-8 p-0" aria-label="Refresh chart">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
+          <Button onClick={() => setIsFullscreen((v) => !v)} variant="ghost" size="sm" className="h-8 w-8 p-0 hidden sm:flex" aria-label="Toggle chart height">
+            <Maximize2 className="h-3.5 w-3.5" />
+          </Button>
+          {onSearchClick && (
+            <Button onClick={onSearchClick} variant="outline" size="sm" className="h-8 ml-1">
+              <Search className="h-3.5 w-3.5 sm:mr-1.5" />
+              <span className="hidden sm:inline text-xs">Search</span>
             </Button>
-            <Button onClick={toggleFullscreen} variant="ghost" size="sm" className="h-8 w-8 p-0 hidden sm:flex">
-              <Maximize2 className="h-3.5 w-3.5" />
-            </Button>
-            {onSearchClick && (
-              <Button onClick={onSearchClick} variant="outline" size="sm" className="h-8 ml-1">
-                <Search className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline text-xs">Search</span>
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </div>
 
-      <div className="relative">
-        {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm rounded-lg z-10">
-            <PremiumLoader size="sm" text="Loading chart" className="py-0" />
+      <div className="flex items-center gap-1 mb-3">
+        {RANGES.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            onClick={() => setRange(r.key)}
+            aria-pressed={range === r.key}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              range === r.key ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+            }`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={`w-full rounded-lg border border-border/40 bg-background ${isFullscreen ? 'h-[640px]' : 'h-[320px] sm:h-[420px]'}`}>
+        {loading ? (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading price history…</div>
+        ) : chart ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chart.points} margin={{ top: 10, right: 8, bottom: 6, left: 8 }}>
+              <defs>
+                <linearGradient id="stockFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+                  <stop offset="100%" stopColor={color} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis
+                dataKey="t"
+                type="number"
+                domain={['dataMin', 'dataMax']}
+                scale="time"
+                tickFormatter={(t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                tick={{ fontSize: 10, fill: 'currentColor' }}
+                stroke="currentColor"
+                className="text-muted-foreground"
+                minTickGap={40}
+              />
+              <YAxis
+                domain={[(min: number) => Math.min(min, chart.first), (max: number) => Math.max(max, chart.first)]}
+                tickFormatter={(v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                tick={{ fontSize: 10, fill: 'currentColor' }}
+                stroke="currentColor"
+                className="text-muted-foreground"
+                width={56}
+              />
+              <ReferenceLine y={chart.first} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 4" />
+              <Tooltip
+                content={({ active, payload }) =>
+                  active && payload?.length ? (
+                    <div className="rounded-lg border border-border bg-background px-3 py-2 shadow-lg">
+                      <div className="font-mono text-[13px] text-foreground">{fmt(payload[0].value as number)}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {new Date((payload[0].payload as { t: number }).t).toLocaleDateString('en-IN', {
+                          day: 'numeric', month: 'short', year: 'numeric',
+                        })}
+                      </div>
+                    </div>
+                  ) : null
+                }
+              />
+              <Area type="monotone" dataKey="c" stroke={color} strokeWidth={2} fill="url(#stockFill)" animationDuration={600} />
+            </AreaChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+            {unavailable ? 'Price history is unavailable right now. No sample chart is shown.' : 'Loading price history…'}
           </div>
         )}
-
-        <div
-          ref={containerRef}
-          className={`w-full rounded-lg overflow-hidden border border-border/40 bg-background ${
-            isFullscreen ? 'min-h-[700px]' : 'min-h-[420px] sm:min-h-[500px]'
-          }`}
-        />
-
-        <p className="mt-3 text-[10px] text-muted-foreground/70 text-center font-mono uppercase tracking-wider">
-          Charting by TradingView · RSI overlay enabled
-        </p>
       </div>
+
+      <p className="mt-3 text-[10px] text-muted-foreground/80 text-center">
+        Daily closes from Yahoo Finance, may be delayed. The line is the {range === '1mo' ? 'last month' : range === '3mo' ? 'last three months' : range === '6mo' ? 'last six months' : 'last year'} of closing prices, not a forecast.
+      </p>
     </div>
   );
 };
