@@ -6,6 +6,22 @@ interface TechnicalAnalysisProps {
   data: any;
 }
 
+/** Levels above the price are resistance and levels below it are support, nearest
+ * first. The old layout hard-coded SMA 20 as support and SMA 50 as resistance,
+ * which put a 20-day average above the current price in the support column. */
+export const splitLevels = (
+  levels: { label: string; value: number | null | undefined }[],
+  price: number,
+): { resistance: { label: string; value: number }[]; support: { label: string; value: number }[] } => {
+  const usable = levels.filter((l): l is { label: string; value: number } =>
+    typeof l.value === 'number' && Number.isFinite(l.value) && l.value > 0);
+  if (!Number.isFinite(price) || price <= 0) return { resistance: [], support: [] };
+  return {
+    resistance: usable.filter((l) => l.value > price).sort((a, b) => a.value - b.value).slice(0, 2),
+    support: usable.filter((l) => l.value < price).sort((a, b) => b.value - a.value).slice(0, 2),
+  };
+};
+
 const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
   const indicators = data.technicalIndicators || {};
   const currentPrice = data.info?.currentPrice || 0;
@@ -137,7 +153,7 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
       return { 
         signal: "Strong Buy", tone: "positive" as const,
         icon: <CheckCircle className="h-5 w-5" />,
-        confidence: Math.min(95, 60 + (bullishSignals * 10)),
+        bullish: bullishSignals, bearish: bearishSignals, total: signals.length,
         action: "Multiple indicators suggest strong buying opportunity"
       };
     }
@@ -145,7 +161,7 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
       return { 
         signal: "Buy", tone: "positive" as const,
         icon: <TrendingUp className="h-5 w-5" />,
-        confidence: 55 + (bullishSignals * 5),
+        bullish: bullishSignals, bearish: bearishSignals, total: signals.length,
         action: "Majority of indicators suggest buying"
       };
     }
@@ -153,7 +169,7 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
       return { 
         signal: "Strong Sell", tone: "negative" as const,
         icon: <AlertTriangle className="h-5 w-5" />,
-        confidence: Math.min(95, 60 + (bearishSignals * 10)),
+        bullish: bullishSignals, bearish: bearishSignals, total: signals.length,
         action: "Multiple indicators suggest strong selling pressure"
       };
     }
@@ -161,14 +177,14 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
       return { 
         signal: "Sell", tone: "negative" as const,
         icon: <TrendingDown className="h-5 w-5" />,
-        confidence: 55 + (bearishSignals * 5),
+        bullish: bullishSignals, bearish: bearishSignals, total: signals.length,
         action: "Majority of indicators suggest selling"
       };
     }
     return { 
       signal: "Hold", tone: "neutral" as const,
       icon: <Activity className="h-5 w-5" />,
-        confidence: 50,
+        bullish: bullishSignals, bearish: bearishSignals, total: signals.length,
         action: "Mixed signals - maintain current position"
       };
     };
@@ -177,6 +193,12 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
   const sma20Signal = getSMASignal(currentPrice, indicators.sma20 || currentPrice, 20);
   const sma50Signal = getSMASignal(currentPrice, indicators.sma50 || currentPrice, 50);
   const macdSignal = getMACDSignal(indicators.macd);
+  const levels = splitLevels([
+    { label: '52W high', value: data.info?.fiftyTwoWeekHigh },
+    { label: 'SMA 50', value: indicators.sma50 },
+    { label: 'SMA 20', value: indicators.sma20 },
+    { label: '52W low', value: data.info?.fiftyTwoWeekLow },
+  ], currentPrice);
   const overall = getOverallSignal();
 
   return (
@@ -197,10 +219,10 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
             <Badge className={toneBadge(overall.tone)}>
               <span className="flex items-center gap-1.5">{overall.icon}{overall.signal}</span>
             </Badge>
-            <div className="text-[10px] text-muted-foreground mt-1 font-mono">{overall.confidence}% confidence</div>
+            <div className="text-[10px] text-muted-foreground mt-1 font-mono">{overall.bearish} of {overall.total} indicators bearish</div>
           </div>
         </div>
-        <Progress value={overall.confidence} className="h-1.5 mb-3" />
+        <Progress value={(overall.bullish / overall.total) * 100} className="h-1.5 mb-3" aria-label={`${overall.bullish} of ${overall.total} indicators bullish`} />
         <p className="text-xs text-foreground/80 leading-relaxed">{overall.action}</p>
       </div>
 
@@ -269,8 +291,9 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
               <TrendingDown className="h-3.5 w-3.5" />
               <span className="text-[11px] uppercase tracking-wider font-semibold">Resistance</span>
             </div>
-            <Row label="52W High" value={`₹${data.info?.fiftyTwoWeekHigh?.toFixed(2) || 'N/A'}`} />
-            <Row label="SMA 50" value={`₹${indicators.sma50?.toFixed(2) || 'N/A'}`} />
+            {levels.resistance.length
+              ? levels.resistance.map((l) => <Row key={l.label} label={l.label} value={`₹${l.value.toFixed(2)}`} />)
+              : <Row label="None above" value="—" />}
           </div>
           <div className="rounded-md bg-secondary/40 border border-border/50 p-4 text-center flex flex-col justify-center">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Current Price</div>
@@ -281,8 +304,9 @@ const TechnicalAnalysis = ({ data }: TechnicalAnalysisProps) => {
               <TrendingUp className="h-3.5 w-3.5" />
               <span className="text-[11px] uppercase tracking-wider font-semibold">Support</span>
             </div>
-            <Row label="SMA 20" value={`₹${indicators.sma20?.toFixed(2) || 'N/A'}`} />
-            <Row label="52W Low" value={`₹${data.info?.fiftyTwoWeekLow?.toFixed(2) || 'N/A'}`} />
+            {levels.support.length
+              ? levels.support.map((l) => <Row key={l.label} label={l.label} value={`₹${l.value.toFixed(2)}`} />)
+              : <Row label="None below" value="—" />}
           </div>
         </div>
       </div>
