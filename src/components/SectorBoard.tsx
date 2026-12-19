@@ -120,7 +120,7 @@ const FlowList = ({ title, icon, rows, empty }: { title: string; icon: React.Rea
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 <span>1M <span className={`font-mono ${tone(r.chg['1m'])}`}>{pct(r.chg['1m'])}</span></span>
-                <span>Volume trend <span className={`font-mono ${tone(r.flow.turnTrend)}`}>{pct(r.flow.turnTrend, 0)}</span></span>
+                <span title="Value traded over the last 5 sessions against the last 60. Turnover moves with price, so this is not share volume.">Turnover trend <span className={`font-mono ${tone(r.flow.turnTrend)}`}>{pct(r.flow.turnTrend, 0)}</span></span>
                 {diverge && (
                   <span className="font-medium text-warning">{up ? 'Buying into weakness' : 'Selling into strength'}</span>
                 )}
