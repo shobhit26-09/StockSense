@@ -57,9 +57,9 @@ export const SEO_ROUTES: SeoRoute[] = [
     path: '/heatmap',
     title: 'Indian Stock Market Heatmap — StockSense',
     description:
-      'Colour-coded heatmap of NSE heavyweights and sectors. See at a glance which Indian stocks and indices are up or down today.',
+      'Colour-coded day moves for the NIFTY 50, Sensex, Bank NIFTY and the main sectoral indices, in one grid.',
     h1: 'Indian stock market heatmap',
-    intro: 'A treemap of the biggest NSE stocks sized by weight and coloured by the day move.',
+    intro: 'Every headline and sectoral index on one grid, coloured by its day change. The stock-level treemap sits on the dashboard.',
     changefreq: 'daily',
     priority: '0.8',
   },
