@@ -84,7 +84,7 @@ const IndicesHeatmap = () => {
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold text-foreground">Sector Overview</h2>
+          <h2 className="text-sm font-semibold text-foreground">Index overview</h2>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
           {[...Array(12)].map((_, i) => (
@@ -103,7 +103,7 @@ const IndicesHeatmap = () => {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold text-foreground">Sector Overview</h2>
+            <h2 className="text-sm font-semibold text-foreground">Index overview</h2>
           </div>
           <div className="flex items-center gap-1 px-2 py-0.5 bg-success/10 rounded-full">
             <div className="w-1.5 h-1.5 bg-success rounded-full live-indicator" />
