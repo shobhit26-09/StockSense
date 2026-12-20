@@ -2,10 +2,21 @@ import { supabase } from '@/integrations/supabase/client';
 
 export interface RealTimeNewsItem { id: string; title: string; description: string; url: string; source: string; publishedAt: string; sentiment: 'positive' | 'negative' | 'neutral'; sentimentScore: number; category: string; isBreaking?: boolean; imageUrl?: string; tweetUrl?: string; }
 
-const sentimentFor = (text: string): RealTimeNewsItem['sentiment'] => {
-  const value = text.toLowerCase();
-  const positive = ['gain','rise','growth','surge','rally','profit','record','upgrade'].filter(w => value.includes(w)).length;
-  const negative = ['fall','drop','loss','decline','slump','cut','downgrade','fraud'].filter(w => value.includes(w)).length;
+/** Whole-word matching, because substring matching tagged the wrong stories:
+ * "Executive" contains "cut" and "against" contains "gain", so an appointment
+ * story read as negative and a vote against a merger read as positive. */
+const POSITIVE_STEMS = ['gain', 'rise', 'rose', 'growth', 'grow', 'surge', 'rally', 'profit', 'record', 'upgrade', 'beat', 'jump', 'climb', 'boost', 'strong'];
+const NEGATIVE_STEMS = ['fall', 'fell', 'drop', 'loss', 'lose', 'lost', 'decline', 'slump', 'cut', 'downgrade', 'fraud', 'crash', 'plunge', 'slip', 'weak', 'miss', 'fear', 'worry', 'probe', 'penalty'];
+
+const wordHits = (text: string, stems: string[]): number => {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const set = new Set(words);
+  return stems.filter((stem) => set.has(stem) || set.has(`${stem}s`) || set.has(`${stem}es`) || set.has(`${stem}ed`) || set.has(`${stem}ing`)).length;
+};
+
+export const sentimentFor = (text: string): RealTimeNewsItem['sentiment'] => {
+  const positive = wordHits(text, POSITIVE_STEMS);
+  const negative = wordHits(text, NEGATIVE_STEMS);
   return positive > negative ? 'positive' : negative > positive ? 'negative' : 'neutral';
 };
 
