@@ -6,7 +6,7 @@ export interface RealTimeNewsItem { id: string; title: string; description: stri
  * "Executive" contains "cut" and "against" contains "gain", so an appointment
  * story read as negative and a vote against a merger read as positive. */
 const POSITIVE_STEMS = ['gain', 'rise', 'rose', 'growth', 'grow', 'surge', 'rally', 'profit', 'record', 'upgrade', 'beat', 'jump', 'climb', 'boost', 'strong'];
-const NEGATIVE_STEMS = ['fall', 'fell', 'drop', 'loss', 'lose', 'lost', 'decline', 'slump', 'cut', 'downgrade', 'fraud', 'crash', 'plunge', 'slip', 'weak', 'miss', 'fear', 'worry', 'probe', 'penalty'];
+const NEGATIVE_STEMS = ['fall', 'fell', 'drop', 'loss', 'lose', 'lost', 'decline', 'slump', 'cut', 'downgrade', 'fraud', 'crash', 'plunge', 'slip', 'weak', 'miss', 'fear', 'worry', 'probe', 'penalty', 'down', 'slide', 'slid', 'tumble', 'sink', 'sank', 'selloff', 'dip', 'drag', 'jolt', 'stuck'];
 
 const wordHits = (text: string, stems: string[]): number => {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
