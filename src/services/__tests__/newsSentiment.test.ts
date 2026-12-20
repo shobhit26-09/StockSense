@@ -17,6 +17,14 @@ describe('news sentiment tags', () => {
   it('does not read "enterprise" as "rise"', () => {
     expect(sentimentFor('Enterprise software spending slows')).toBe('neutral');
   });
+  it('reads a plain directional word', () => {
+    expect(sentimentFor('Nvidia stock down 24% in 2026')).toBe('negative');
+    expect(sentimentFor('Midcaps slide as a broad selloff builds')).toBe('negative');
+    expect(sentimentFor('Shares sink after the guidance cut')).toBe('negative');
+  });
+  it('does not match a directional word inside a longer word', () => {
+    expect(sentimentFor('Shutdown announced at the plant')).toBe('neutral');
+  });
   it('returns neutral when there is nothing to score', () => {
     expect(sentimentFor('Board meeting scheduled for Tuesday')).toBe('neutral');
   });
